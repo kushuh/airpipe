@@ -179,7 +179,10 @@ async fn run_command() -> Result<()> {
     match cli.command {
         Cmd::List { json } => list(&store, json).await,
         Cmd::Info { speaker } => info(&speaker).await,
-        Cmd::Pair { speaker, password } => pair(&speaker, password, &store).await,
+        Cmd::Pair { speaker, password } => {
+            let cfg = Config::load(&config_path)?;
+            pair(&speaker, password, &cfg.network.client_name, &store).await
+        }
         Cmd::Unpair { speaker } => unpair(&speaker, &store).await,
         Cmd::Config { json, change: None } => show_config(&config_path, &store, json),
         Cmd::Config { change: Some(change), .. } => change_config(&config_path, &store, change).await,
@@ -492,7 +495,7 @@ async fn info(name: &str) -> Result<()> {
     Ok(())
 }
 
-async fn pair(name: &str, password: Option<String>, store: &Store) -> Result<()> {
+async fn pair(name: &str, password: Option<String>, client_name: &str, store: &Store) -> Result<()> {
     let device = find(name).await?;
     let identity = store.identity()?;
     let ask = || -> Result<String> {
@@ -502,7 +505,7 @@ async fn pair(name: &str, password: Option<String>, store: &Store) -> Result<()>
         std::io::stdin().read_line(&mut line)?;
         Ok(line.trim().to_string())
     };
-    let keys = airpipe::airplay::pair::with_pin(&device, &identity, ask, password).await?;
+    let keys = airpipe::airplay::pair::with_pin(&device, &identity, client_name, ask, password).await?;
     store.save_device_keys(&device.device_id, &device.name, &keys)?;
     println!("Paired with {}. Keys saved in {}.", device.name, store.path().display());
     Ok(())

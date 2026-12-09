@@ -345,6 +345,11 @@ Tested with:
 | Speaker                                         | Result |
 |-------------------------------------------------|--------|
 | Devialet Phantom 103 dB (stereo pair)           | Works  |
+| Mac (macOS 27.2.1, AirPlay Receiver)            | Works  |
+
+A Mac plays airpipe when its AirPlay Receiver setting "Allow AirPlay for"
+is "Anyone on the same network" and "Require password" is off. With
+"Current User", it refuses airpipe.
 
 Most AirPlay 2 speakers (Sonos, HomePod, Bose, Bang & Olufsen, Denon,
 Marantz, Yamaha, LG and Samsung TVs...) use the same protocol and are
