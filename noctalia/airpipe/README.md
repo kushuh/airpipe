@@ -37,7 +37,7 @@ The plugin has its own releases in the airpipe repository (tags
 user (no root), run the installer of the release you want, for example:
 
 ```sh
-curl -fsSL https://github.com/kushuh/airpipe/releases/download/noctalia-v0.1.0/install-noctalia.sh | sh
+curl -fsSL https://github.com/kushuh/airpipe/releases/download/noctalia-v0.1.1/install-noctalia.sh | sh
 ```
 
 It downloads the plugin, checks its SHA-256 checksum, installs it in
@@ -48,7 +48,7 @@ widget), and optionally the AirPlay tile in Settings → Control Center.
 Run a newer release's installer to update. To remove the plugin:
 
 ```sh
-curl -fsSL https://github.com/kushuh/airpipe/releases/download/noctalia-v0.1.0/install-noctalia.sh | sh -s -- --uninstall
+curl -fsSL https://github.com/kushuh/airpipe/releases/download/noctalia-v0.1.1/install-noctalia.sh | sh -s -- --uninstall
 ```
 
 If airpipe is not on the shell's `PATH` (for example a build in
