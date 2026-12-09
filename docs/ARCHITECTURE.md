@@ -292,6 +292,11 @@ cushion, the buffer skips ahead so latency stays bounded.
   of 50) and ignores the volume sent during setup. One real change once
   sound plays is applied at once. airpipe does not re-send; to avoid the
   reset after pauses, `idle_timeout_secs = 0` keeps the speaker connected.
+* A speaker may refuse the volume sent during setup: a Samsung Q60 TV
+  answers 500 Internal Server Error (airpipe#10). The session goes on at the
+  speaker's own level, as OwnTone's does, and `SessionHandle::volume_refused`
+  reports it to `airpipe status`. A rejected volume is logged once per
+  session, since such a speaker rejects every change.
 
 ### Latency reporting
 

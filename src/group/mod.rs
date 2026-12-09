@@ -889,6 +889,7 @@ impl Group {
                     state,
                     retry_in_secs,
                     volume: (db != MUTED_DB).then(|| api::percent(volume::db_to_level(db))),
+                    volume_refused: m.session.as_ref().is_some_and(|s| s.volume_refused),
                     default_volume: api::percent(m.settings.default_volume),
                     max_volume: api::percent(VolumeInputs { hold: None, ..v }.ceiling_level()),
                     gain_db: m.gain_db,
@@ -938,6 +939,9 @@ impl Group {
                 let _ = write!(out, ", gain {:.1} dB", s.gain_db);
             }
             let _ = writeln!(out, ")  {}", s.address.as_deref().unwrap_or_default());
+            if s.volume_refused {
+                let _ = writeln!(out, "  {:<20} warning: it refused AirPlay volume and plays at its own level", "");
+            }
             if let Some(e) = &s.last_error {
                 let _ = writeln!(out, "  {:<20} last error: {e}", "");
             }

@@ -313,7 +313,9 @@ local function speakerState(name)
         return tr("speaker.pending"), "on_surface_variant"
     end
     if live.state == "streaming" then
-        local volume = live.volume ~= nil and tr("unit.percent", { value = round(live.volume) }) or tr("speaker.muted")
+        local volume = live.volume_refused and tr("speaker.own_volume")
+            or live.volume ~= nil and tr("unit.percent", { value = round(live.volume) })
+            or tr("speaker.muted")
         return tr("speaker.streaming", { volume = volume }), "primary"
     elseif live.state == "retrying" then
         return tr("speaker.retrying", { seconds = live.retry_in_secs or 0 }), "error"

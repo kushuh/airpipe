@@ -223,6 +223,10 @@ on some speakers. So:
 * **`max_volume`** in `devices.toml` is a hard limit for one speaker: airpipe
   never plays it louder, whatever the slider says. It is 100% (no limit)
   unless you lower it.
+* **Some speakers refuse AirPlay volume** (seen on a Samsung TV): they play
+  at the level set on the device, with its own remote or buttons, and
+  neither the slider, `default_volume` nor `max_volume` applies. airpipe
+  plays to them anyway; `airpipe status` and the log say so.
 * For a one-off quiet session: `airpipe stop`, then
   `airpipe run --max-volume 10`.
 

@@ -89,6 +89,7 @@
     "muted": "muted",
     "not_used_yet": "Its settings appear once airpipe has found it on the network.",
     "off": "airpipe is off",
+    "own_volume": "the speaker's own volume",
     "pending": "Waiting for airpipe",
     "remove": "Stop using",
     "retrying": "Not reachable, retrying in {seconds} s",

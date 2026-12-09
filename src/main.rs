@@ -565,10 +565,12 @@ async fn tone(name: &str, seconds: u64, volume: f32, cfg: &Config, store: Store)
     let target = pipeline.engine.add_target(ip, session.ports.data, session.ports.control, 0)?;
     // The first sound comes out after the configured latency.
     let latency = Duration::from_millis(latency_ms.into());
-    println!(
-        "Playing a 440 Hz tone at {:.0}% ({volume:.1} dB) for {seconds}s (after {latency_ms} ms of buffering)...",
-        volume::db_to_level(volume) * 100.0
-    );
+    let level = if session.volume_refused {
+        "the speaker's own volume (it refused airpipe's)".to_string()
+    } else {
+        format!("{:.0}% ({volume:.1} dB)", volume::db_to_level(volume) * 100.0)
+    };
+    println!("Playing a 440 Hz tone at {level} for {seconds}s (after {latency_ms} ms of buffering)...");
     let end = tokio::time::sleep(latency + Duration::from_secs(seconds));
     tokio::pin!(end);
     loop {

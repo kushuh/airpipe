@@ -35,8 +35,9 @@ These are hard requirements; reviews check them.
    [SECURITY.md](SECURITY.md).
 2. **Volume safety.** No code path may send a speaker more than its
    `max_volume`, and with `start = "device-default"` a fresh start or added
-   speakers play at the speakers' `default_volume`. Every volume is computed by
-   `src/group/volume.rs`, and
+   speakers play at the speakers' `default_volume` (a speaker that refuses
+   AirPlay volume keeps its own level, and `airpipe status` says so). Every
+   volume is computed by `src/group/volume.rs`, and
    `session::volume_body` clamps to 0 dB as a last resort. Changes to either
    need tests.
 3. **No surprise network access.** airpipe talks only to speakers on the

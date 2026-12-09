@@ -72,6 +72,9 @@ pub struct Speaker {
     /// Volume it plays at now; None when muted.
     #[serde(serialize_with = "one_decimal_opt")]
     pub volume: Option<f32>,
+    /// The speaker refused AirPlay volume when it connected: it plays at the
+    /// level set on the device, whatever `volume` says.
+    pub volume_refused: bool,
     #[serde(serialize_with = "one_decimal")]
     pub default_volume: f32,
     /// Its ceiling: `max_volume`, lowered by `--max-volume` if given.
