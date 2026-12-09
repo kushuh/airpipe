@@ -11,6 +11,8 @@
 //! 7. `SETUP` (stream): announce format, audio key and our control port;
 //!    receive the speaker's data and control ports.
 //! 8. `SET_PARAMETER volume` (some devices need it last; OwnTone notes Sonos).
+//!    A speaker may refuse it: the session goes on at the speaker's own level
+//!    ([`SessionHandle::volume_refused`]).
 //!
 //! After that the session is an actor: it serves volume/metadata commands,
 //! keeps the connection alive with `POST /feedback`, and tears down on request.
@@ -157,6 +159,9 @@ pub struct SessionHandle {
     pub ports: StreamPorts,
     /// When setup completed.
     pub started: Instant,
+    /// The speaker refused the volume sent during setup: it plays at the
+    /// level set on the device, and may refuse later changes too.
+    pub volume_refused: bool,
     tx: mpsc::Sender<Command>,
     volume: watch::Sender<f32>,
     /// Completes when the session actor has finished (after TEARDOWN).
@@ -356,20 +361,30 @@ pub async fn start(
     debug!("{}: data port {}, control port {}, event port {event_port}", device.name, ports.data, ports.control);
 
     // 8. Volume.
-    // A speaker that refuses our volume would play at whatever level it was
-    // left at: do not stream to it.
-    conn.request_ok(volume_request(&url, initial_volume)).await.context("speaker refused the initial volume")?;
+    // A speaker may refuse it and keep the level set on the device (observed
+    // on a Samsung Q60 TV: 500 Internal Server Error, airpipe#10). Stream
+    // anyway, as OwnTone does, and report it.
+    let resp = conn.request(volume_request(&url, initial_volume)).await?;
+    let volume_refused = !matches!(resp.status(), Some(200..=299));
+    if volume_refused {
+        warn!(
+            "{}: refused the volume ({} {}); it plays at the level set on the speaker",
+            device.name,
+            resp.status().unwrap_or(0),
+            resp.reason()
+        );
+    }
 
     info!("{}: ready", device.name);
     let (tx, rx) = mpsc::channel(32);
     let (volume, volume_rx) = watch::channel(initial_volume);
     let (done, finished) = oneshot::channel();
     tokio::spawn(async move {
-        actor(conn, url, id, rx, volume_rx, events).await;
+        actor(conn, url, id, rx, volume_rx, volume_refused, events).await;
         drop(event_task); // the session is over; stop listening to the speaker
         let _ = done.send(());
     });
-    Ok(SessionHandle { id, device, ports, started: Instant::now(), tx, volume, finished })
+    Ok(SessionHandle { id, device, ports, started: Instant::now(), volume_refused, tx, volume, finished })
 }
 
 /// Serves one session until its handle is dropped (then sends TEARDOWN) or
@@ -381,12 +396,17 @@ pub async fn start(
 /// sound (0.01 dB lower, then the real value). On a Devialet Phantom, 3 of
 /// about 1000 sessions hung the speaker's AirPlay receiver at one of those
 /// re-sends, until it was power-cycled.
+///
+/// A rejected volume is logged once per session (`volume_warned` is true
+/// when setup already did): a speaker without AirPlay volume rejects every
+/// slider move. Trace logs still show each reply.
 async fn actor(
     mut conn: Connection,
     url: String,
     id: SessionId,
     mut rx: mpsc::Receiver<Command>,
     mut volume: watch::Receiver<f32>,
+    mut volume_warned: bool,
     events: mpsc::Sender<SessionEvent>,
 ) {
     let mut keepalive = tokio::time::interval(FEEDBACK_INTERVAL);
@@ -403,8 +423,9 @@ async fn actor(
                     }
                     let db = *volume.borrow_and_update();
                     let resp = conn.request(volume_request(&url, db)).await?;
-                    if resp.status() != Some(200) {
+                    if resp.status() != Some(200) && !volume_warned {
                         warn!("speaker rejected volume {db:.1} dB: {} {}", resp.status().unwrap_or(0), resp.reason());
+                        volume_warned = true;
                     }
                 }
                 cmd = rx.recv() => match cmd {
