@@ -71,6 +71,16 @@ async fn player(conn: &zbus::Connection, name: &str) -> zbus::Result<zbus::Proxy
 ///
 /// `streaming` tells whether any speaker is connected; nothing is polled
 /// while it is false.
+fn method_for(command: RemoteCommand, status: Option<&str>) -> Option<&'static str> {
+    match command {
+        RemoteCommand::Play | RemoteCommand::Pause => Some("PlayPause"),
+        RemoteCommand::Next => Some("Next"),
+        RemoteCommand::Previous => Some("Previous"),
+        RemoteCommand::PlayExact => (status != Some("Playing")).then_some("PlayPause"),
+        RemoteCommand::PauseExact => (status != Some("Paused")).then_some("PlayPause"),
+    }
+}
+
 pub async fn run(
     events: mpsc::UnboundedSender<MediaEvent>,
     mut commands: mpsc::Receiver<RemoteCommand>,
@@ -100,17 +110,18 @@ pub async fn run(
             cmd = commands.recv() => {
                 let Some(cmd) = cmd else { return Ok(()) };
                 if let Some(name) = &current_player {
-                    let method = match cmd {
-                        // Speakers send "play" and "paus" as a toggle in practice.
-                        RemoteCommand::Play | RemoteCommand::Pause => "PlayPause",
-                        RemoteCommand::Next => "Next",
-                        RemoteCommand::Previous => "Previous",
-                    };
-                    info!("remote control: {method} -> {name}");
-                    if let Ok(proxy) = player(&conn, name).await
-                        && let Err(e) = proxy.call_method(method, &()).await {
-                            debug!("{name}: {method} failed: {e}");
+                    let Ok(proxy) = player(&conn, name).await else { continue };
+                    let status = match cmd {
+                        RemoteCommand::PlayExact | RemoteCommand::PauseExact => {
+                            proxy.get_property::<String>("PlaybackStatus").await.ok()
                         }
+                        _ => None,
+                    };
+                    let Some(method) = method_for(cmd, status.as_deref()) else { continue };
+                    info!("remote control: {method} -> {name}");
+                    if let Err(e) = proxy.call_method(method, &()).await {
+                        debug!("{name}: {method} failed: {e}");
+                    }
                 }
                 continue;
             }
@@ -311,5 +322,23 @@ mod tests {
         assert_eq!(percent_decode("/tmp/%aé.jpg"), "/tmp/%aé.jpg");
         assert_eq!(percent_decode("100%"), "100%");
         assert_eq!(percent_decode("%zz"), "%zz");
+    }
+
+    #[test]
+    fn explicit_play_or_pause_only_changes_state() {
+        assert_eq!(method_for(RemoteCommand::PlayExact, Some("Playing")), None);
+        assert_eq!(method_for(RemoteCommand::PlayExact, Some("Paused")), Some("PlayPause"));
+        assert_eq!(method_for(RemoteCommand::PlayExact, None), Some("PlayPause"));
+        assert_eq!(method_for(RemoteCommand::PauseExact, Some("Paused")), None);
+        assert_eq!(method_for(RemoteCommand::PauseExact, Some("Playing")), Some("PlayPause"));
+        assert_eq!(method_for(RemoteCommand::PauseExact, None), Some("PlayPause"));
+    }
+
+    #[test]
+    fn toggles_and_skips_are_unchanged() {
+        assert_eq!(method_for(RemoteCommand::Play, Some("Playing")), Some("PlayPause"));
+        assert_eq!(method_for(RemoteCommand::Pause, Some("Paused")), Some("PlayPause"));
+        assert_eq!(method_for(RemoteCommand::Next, None), Some("Next"));
+        assert_eq!(method_for(RemoteCommand::Previous, None), Some("Previous"));
     }
 }
