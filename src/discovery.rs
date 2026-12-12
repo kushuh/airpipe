@@ -23,6 +23,7 @@ const SERVICE: &str = "_airplay._tcp";
 const AVAHI: &str = "org.freedesktop.Avahi";
 /// IPv4 only: some receivers misbehave on IPv6 (OwnTone notes the same).
 const PROTO_INET: i32 = 0;
+const PROTO_UNSPEC: i32 = -1;
 
 /// Feature bits advertised in the `features` TXT key.
 /// Sources: <https://emanuelecozzi.net/docs/airplay2/features/> and OwnTone's
@@ -165,7 +166,7 @@ async fn browse(timeout: Duration) -> Result<Scan> {
     // before we subscribe.
     let server2 = zbus::Proxy::new(&conn, AVAHI, "/", "org.freedesktop.Avahi.Server2").await?;
     let path: zbus::OwnedObjectPath =
-        server2.call("ServiceBrowserPrepare", &(IF_UNSPEC, PROTO_INET, SERVICE, "", 0u32)).await?;
+        server2.call("ServiceBrowserPrepare", &(IF_UNSPEC, PROTO_UNSPEC, SERVICE, "", 0u32)).await?;
     let browser = zbus::Proxy::new(&conn, AVAHI, path, "org.freedesktop.Avahi.ServiceBrowser").await?;
     let mut items = browser.receive_signal("ItemNew").await?;
     let mut all_for_now = browser.receive_signal("AllForNow").await?;
@@ -195,7 +196,7 @@ async fn browse(timeout: Duration) -> Result<Scan> {
     for (a, result) in advertised.iter().zip(results) {
         match result {
             Some(d) => {
-                if let Some(old) = devices.insert(d.name.clone(), d) {
+                if let Some(old) = add_device(&mut devices, d) {
                     // Speakers are addressed by name, so only one can be used.
                     warn!("two speakers are named {:?} ({} and another); rename one", old.name, old.address);
                 }
@@ -204,6 +205,15 @@ async fn browse(timeout: Duration) -> Result<Scan> {
         }
     }
     Ok(Scan { devices: devices.into_values().collect(), unresponsive })
+}
+
+fn add_device(devices: &mut BTreeMap<String, Device>, device: Device) -> Option<Device> {
+    if let Some(existing) = devices.get(&device.name)
+        && existing.device_id == device.device_id
+    {
+        return None;
+    }
+    devices.insert(device.name.clone(), device)
 }
 
 /// Resolves one service to an address and TXT record. Avahi gives up after
@@ -277,5 +287,34 @@ mod tests {
     fn single_word_features() {
         assert_eq!(parse_features("0x444F8A00"), 0x444F8A00);
         assert_eq!(parse_features(""), 0);
+    }
+
+    fn speaker(name: &str, device_id: &str, address: &str) -> Device {
+        Device {
+            name: name.into(),
+            address: address.parse().unwrap(),
+            device_id: device_id.into(),
+            model: String::new(),
+            manufacturer: String::new(),
+            firmware: String::new(),
+            features: 0,
+            flags: 0,
+        }
+    }
+
+    #[test]
+    fn a_dual_stack_device_is_kept_once() {
+        let mut devices = BTreeMap::new();
+        assert!(add_device(&mut devices, speaker("Kitchen", "AA:BB:CC", "192.0.2.10:7000")).is_none());
+        assert!(add_device(&mut devices, speaker("Kitchen", "AA:BB:CC", "192.0.2.10:7000")).is_none());
+        assert_eq!(devices.len(), 1);
+    }
+
+    #[test]
+    fn two_devices_with_one_name_still_warn() {
+        let mut devices = BTreeMap::new();
+        assert!(add_device(&mut devices, speaker("Kitchen", "AA:BB:CC", "192.0.2.10:7000")).is_none());
+        let old = add_device(&mut devices, speaker("Kitchen", "DD:EE:FF", "192.0.2.11:7000"));
+        assert!(old.is_some(), "a different device with the same name must be reported");
     }
 }
