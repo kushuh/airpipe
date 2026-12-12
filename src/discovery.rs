@@ -23,6 +23,7 @@ const SERVICE: &str = "_airplay._tcp";
 const AVAHI: &str = "org.freedesktop.Avahi";
 /// IPv4 only: some receivers misbehave on IPv6 (OwnTone notes the same).
 const PROTO_INET: i32 = 0;
+const PROTO_UNSPEC: i32 = -1;
 
 /// Feature bits advertised in the `features` TXT key.
 /// Sources: <https://emanuelecozzi.net/docs/airplay2/features/> and OwnTone's
@@ -165,7 +166,7 @@ async fn browse(timeout: Duration) -> Result<Scan> {
     // before we subscribe.
     let server2 = zbus::Proxy::new(&conn, AVAHI, "/", "org.freedesktop.Avahi.Server2").await?;
     let path: zbus::OwnedObjectPath =
-        server2.call("ServiceBrowserPrepare", &(IF_UNSPEC, PROTO_INET, SERVICE, "", 0u32)).await?;
+        server2.call("ServiceBrowserPrepare", &(IF_UNSPEC, PROTO_UNSPEC, SERVICE, "", 0u32)).await?;
     let browser = zbus::Proxy::new(&conn, AVAHI, path, "org.freedesktop.Avahi.ServiceBrowser").await?;
     let mut items = browser.receive_signal("ItemNew").await?;
     let mut all_for_now = browser.receive_signal("AllForNow").await?;
