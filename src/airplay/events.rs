@@ -17,6 +17,8 @@ pub enum RemoteCommand {
     Pause,
     Next,
     Previous,
+    PlayExact,
+    PauseExact,
 }
 
 /// Reads requests the speaker sends on the event channel, acknowledges them,
